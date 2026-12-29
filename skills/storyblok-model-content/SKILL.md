@@ -158,8 +158,8 @@ Apply these rules at each decision:
   and `title` itself, and a story-reference field resolves the story's own
   fields. A parallel `image_alt` text field duplicates data that can then
   disagree with itself.
-- **Always whitelist `bloks` fields** — an unrestricted body field is an
-  anti-pattern; restrict to the components that belong there.
+- **Always whitelist `bloks` fields** — an unrestricted body field lets editors
+  add any block, rendered or not; restrict to the components that belong there.
 - **`required` sparingly** — only fields the frontend cannot render without.
   **`translatable` only** for fields holding language-specific copy.
 - **Flat over deep:** avoid nesting beyond 2–3 levels; prefer more, smaller

@@ -1,11 +1,11 @@
 ---
 name: storyblok-use-storyblok
 description:
-  Use when a request touches Storyblok at all, including advice or a plan that
-  changes nothing yet. You MUST load it first — before any other Storyblok skill
-  and before any `mcp__storyblok__` tool — to pick the right skill and the right
-  tool for the job. E.g. "add an FAQ section to the pricing page", "model
-  content for a blog", "set up Storyblok in this project".
+  Use when anything involves Storyblok — work in a space, code against it, or
+  planning and questions about it, even when you could answer from memory. It
+  picks the tool and the skill, so load it first, before any other Storyblok
+  skill and before any `mcp__storyblok__` tool. E.g. code or a script that reads
+  or writes Storyblok data through its APIs.
 ---
 
 # Start here for Storyblok
@@ -21,14 +21,14 @@ act on it or needs it to trust the result.
 
 ## 1. Take stock — once, at the start
 
-| Check             | How                                                                                                                                                                                                                                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MCP server        | `mcp__storyblok__*` tools present; load them with `ToolSearch` if deferred — nothing found means no server, so stop looking and do not load `storyblok-use-mcp`                                                                                            |
-| CLI               | `node_modules/.bin/storyblok`, else the package manager's exec, else `command -v storyblok`                                                                                                                                                                |
-| CLI session       | `storyblok user` — installed is not logged in                                                                                                                                                                                                              |
-| Schema mode       | `@storyblok/schema` in `package.json`, or a file exporting `defineSchema` — usually `src/schema/`                                                                                                                                                          |
-| Storyblok project | `storyblok.config.*` in the root or `.storyblok/config.*`, or a `@storyblok/*` dependency in `package.json`                                                                                                                                                |
-| `space_id`        | Not a Storyblok project: ask, and open none of its files for it — nothing in them was written for Storyblok. In one: the CLI config's `space`, then a space-id key in `.env` (e.g. `STORYBLOK_SPACE_ID`), read by name, never the whole file; neither: ask |
+| Check             | How                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP server        | `mcp__storyblok__*` tools present; load them with `ToolSearch` if deferred — nothing found means no server, so stop looking and do not load `storyblok-use-mcp`                                                                                                                                                                              |
+| CLI               | `node_modules/.bin/storyblok`, else the package manager's exec, else `command -v storyblok`                                                                                                                                                                                                                                                  |
+| CLI session       | `storyblok user` — installed is not logged in                                                                                                                                                                                                                                                                                                |
+| Schema mode       | `@storyblok/schema` in `package.json`, or a file exporting `defineSchema` — usually `src/schema/`                                                                                                                                                                                                                                            |
+| Storyblok project | `storyblok.config.*` in the root or `.storyblok/config.*`, or a `@storyblok/*` dependency in `package.json`                                                                                                                                                                                                                                  |
+| `space_id`        | Run the Storyblok project check first — a guess asks for an id the repo may hold. Not a Storyblok project: ask, and open none of its files for it — nothing in them was written for Storyblok. In one: the CLI config's `space`, then a space-id key in `.env` (e.g. `STORYBLOK_SPACE_ID`), read by name, never the whole file; neither: ask |
 
 Do this before §2, every time — routing on an assumption about which tools exist
 is the one mistake that cannot be recovered later.
@@ -58,28 +58,37 @@ never goes there.
 
 ## 2. Pick the tool
 
+Code you write for the project — a script, an app, an agent — is not a tooling
+choice: it reaches Storyblok through the official packages
+(`references/packages.md`), never a hand-rolled client: they resolve the region,
+retry rate limits and type the responses. The rest of this section is for work
+you do yourself, in this session.
+
 The MCP server and the CLI reach the same Management API; what differs is the
 shape of the work.
 
 - **MCP** — one operation per call, straight against the space. No local state,
   nothing to clean up, the result is immediate. Cost scales per item: fifty
   stories is fifty calls.
-- **CLI** — file-oriented. `pull` writes local JSON, you edit it, `push` sends
-  it back. That round trip is overhead for one item and leverage for fifty, and
-  it leaves an artifact that can be reviewed, diffed and committed.
+- **CLI** — one command for many items. `stories find` selects, and
+  `stories update` or `stories delete` applies the change to the whole
+  selection. `pull` and `push` go through local JSON instead: overhead for one
+  item, but it leaves an artifact that can be reviewed, diffed and committed.
 
 So, as a default:
 
-| Task                                                                                | Tool                                          |
-| ----------------------------------------------------------------------------------- | --------------------------------------------- |
-| Look up or search stories, resolve a slug, read a component schema, explore a space | MCP                                           |
-| Create or edit one story, block or component                                        | MCP                                           |
-| Upload one asset; read datasource entries                                           | MCP                                           |
-| Manage the schema from the repo                                                     | CLI `schema init/validate/push/rollback`      |
-| Transform existing story content after a breaking schema change                     | CLI `migrations generate/run/rollback`        |
-| Many stories, components, assets or datasources at once; space-to-space transfer    | CLI `<resource> pull/push`, `assets transfer` |
-| Scaffold a new project                                                              | CLI `create`                                  |
-| TypeScript types for a space                                                        | CLI `types generate` — but see §4             |
+| Task                                                                                | Tool                                             |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Look up or search stories, resolve a slug, read a component schema, explore a space | MCP                                              |
+| Create, edit or delete one story; create or edit one block or component             | MCP                                              |
+| Upload one asset; read datasource entries                                           | MCP                                              |
+| Manage the schema from the repo                                                     | CLI `schema init/validate/push/rollback`         |
+| Transform existing story content after a breaking schema change                     | CLI `migrations generate/run/rollback`           |
+| The same change to many stories, or deleting many                                   | CLI `stories find`, then `stories update/delete` |
+| Languages, preview URLs, webhooks                                                   | CLI `languages`, `preview-urls`, `webhooks`      |
+| Many stories, components, assets or datasources as files; space-to-space transfer   | CLI `<resource> pull/push`, `assets transfer`    |
+| Scaffold a new project                                                              | CLI `create`                                     |
+| TypeScript types for a space                                                        | CLI `types generate` — but see §4                |
 
 Only two rows are fixed: schema-as-code and migrations have no MCP equivalent.
 The rest is a starting point — when the shape of the job argues the other way,
@@ -89,11 +98,11 @@ use of MCP.
 
 - **A tool that cannot do the job is not the tool for it.** Take the next rung
   down and keep going: MCP → CLI → the Management API with `curl`. Not installed
-  and cannot do it count the same — the CLI has no `stories delete`, so a delete
-  in a session without the MCP server is a curl. Say nothing about the rung you
-  skipped or the reasoning behind it: the user asked for an outcome, not a
-  tooling report. A logged-out CLI is waiting, not unavailable — §4 says what to
-  do.
+  and cannot do it count the same — the CLI has no command that deletes an
+  asset, so that delete in a session without the MCP server is a curl. Say
+  nothing about the rung you skipped or the reasoning behind it: the user asked
+  for an outcome, not a tooling report. A logged-out CLI is waiting, not
+  unavailable — §4 says what to do.
 - **If §1 looked and found no `storyblok` binary, the CLI does not exist for the
   user.** Never name it, a `storyblok …` command, or an install line — not while
   working, not in the closing summary, and not as an optional next step ("to
@@ -126,13 +135,11 @@ nothing yet: it holds the facts the answer depends on.
 | The mechanics of driving the CLI                                                                                    | `storyblok-use-cli`         |
 
 Load the skill for the tool you picked in §2 — `storyblok-use-mcp` or
-`storyblok-use-cli` — always, including when no task skill applies. Alongside
-the task skill, never instead of it. §2 picks the tool; a row here never
-overrides it.
+`storyblok-use-cli` — always, including when no task skill applies: it holds the
+exact call shapes. Alongside the task skill, never instead of it. §2 picks the
+tool; a row here never overrides it.
 
 Settle §4 before starting a request that changes the schema.
-
-Use the official packages where they fit: `references/packages.md`.
 
 ## 4. Space or code?
 
@@ -150,12 +157,12 @@ sits, not which tool may touch it — a space-mode schema can still travel by
 - **Code mode is the one time you install the CLI.** Say what you are about to
   do, add `storyblok` and `@storyblok/schema` as devDependencies with the repo's
   package manager, then run `storyblok user`. No session → ask the user to run
-  `storyblok login` themselves and wait; the prompt is interactive and you
+  `storyblok login --oauth` themselves and wait; it opens their browser and you
   cannot complete it. Re-check, then continue. Do not model it in the space
   meanwhile: the repo is the source of truth, and the next push overwrites what
   you added.
 - In code mode, types come from the schema (`Schema<typeof schema>`), never from
-  `storyblok types generate`.
+  `storyblok types generate`, which reads the space, not the repo.
 
 ## 5. Reading the docs
 

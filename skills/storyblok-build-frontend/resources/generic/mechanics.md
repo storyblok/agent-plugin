@@ -27,7 +27,8 @@ types, and only ask when both fail:
 - the **editable helper or directive**, on every block component's root element
   — never guess the symbol or syntax;
 - **nested bloks** — every `bloks` array renders through the SDK's dynamic block
-  component; never hardcode child selection in the parent;
+  component; editors pick and order the children, so never hardcode them in the
+  parent;
 - **field resolution** — asset URL from `.filename` and alt from `.alt`;
   external links from `.url`, internal Storyblok links from `.cached_url`;
 - **registration** — every new parent and child exactly once, keyed by the exact

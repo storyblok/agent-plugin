@@ -90,7 +90,8 @@ when that result genuinely omits it.
 Large results commonly spill to a file. When that happens:
 
 - Do not re-fetch `get_design_context` on narrower nodes or ask the user for one
-  — this does not forbid step 5's own per-node `get_screenshot` export.
+  — the file holds the full result. This does not forbid step 5's own per-node
+  `get_screenshot` export.
 - Get the line count, section locations, text nodes, and token locations in one
   search call.
 - Read the whole file in the largest non-truncating chunks — start at 500–800

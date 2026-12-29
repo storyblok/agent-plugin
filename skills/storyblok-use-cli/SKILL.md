@@ -2,8 +2,9 @@
 name: storyblok-use-cli
 description:
   Use when driving Storyblok through the Storyblok CLI — code-driven schema,
-  content migrations, bulk pull/push of stories, components, assets or
-  datasources, or scaffolding a project.
+  content migrations, finding, creating, editing or deleting stories, managing
+  languages, preview URLs or webhooks, bulk pull/push of stories, components,
+  assets or datasources, or scaffolding a project.
 ---
 
 # Work with Storyblok through the CLI
@@ -25,16 +26,33 @@ files from `--from <id>` when it is given, and from `--space` otherwise.
 Prefer flags over prompts: every unset option a command needs becomes an
 interactive question you cannot answer. Add `--verbose` when a command fails.
 
+`unknown command`, or `Invalid command` above the general help, means the
+installed CLI predates the command: the record commands below need 4.35 or later
+(`storyblok --vers`). Run that one command through `npx -y storyblok@latest`; it
+uses the same session. Leave the project's own version alone unless the user
+asks for the upgrade.
+
 ## Region
 
-Never ask for it. Every command runs against the region of the active session —
-`STORYBLOK_REGION`, or `~/.storyblok/credentials.json`, falling back to `eu` —
-and neither `--region` nor the config file can retarget it.
+Never ask for it. What decides it is how the user logged in:
 
-Check when a command answers `HTTP 404 ["This record could not be found"]`: a
-wrong region says that, and so do a wrong space id and a deleted space, naming
-no region either way. `storyblok user` ends with `… on <region> region`; compare
-it with the region the space id encodes.
+- **OAuth login** — each request goes to the region the space id encodes, so one
+  login covers eu, us, ca and ap; cn needs a token. A space the login does not
+  cover is refused before any request, with an error that names the login
+  command to run. Hand that command to the user.
+- **Personal access token** — every command runs against the region of the
+  session: `STORYBLOK_REGION`, or `~/.storyblok/credentials.json`, falling back
+  to `eu`. Neither `--region` nor the config file can retarget it. A token wins
+  over an OAuth login when both exist.
+
+With a token, check the region when a command answers
+`HTTP 404 ["This record could not be found"]`: a wrong region says that, and so
+do a wrong space id and a deleted space, naming no region either way.
+`storyblok user` ends with `… on <region> region`; compare it with the region
+the space id encodes. Under an OAuth login the two may differ and nothing is
+wrong. `ls -l ~/.storyblok` tells which login it is without reading a secret:
+`oauth.json` is there, and `credentials.json` is missing or only a few bytes
+long.
 
 | Space id                  | Region                                                           |
 | ------------------------- | ---------------------------------------------------------------- |
@@ -57,9 +75,11 @@ generated project.
 `storyblok user` reports the session. When it reports one, every command is
 already authenticated and there is nothing for you to do.
 
-With no session, ask the user to run `storyblok login` themselves; it is a chain
-of interactive prompts ending in a password, an OTP or a pasted token, so you
-cannot complete it. Re-check afterwards.
+With no session, ask the user to run `storyblok login --oauth` themselves: it
+opens their browser for consent, and there is no token to create or paste. For a
+space in cn, or a CLI older than 4.32, it is `storyblok login`, a chain of
+interactive prompts ending in a password, an OTP or a pasted token. You can
+complete neither. Re-check afterwards.
 
 ## Schema as code
 
@@ -74,11 +94,63 @@ The only way to manage a space's schema from the repo. Definitions come from
 | `schema push <entry-file> --space <id>`           | Apply. Scaffolds migrations for breaking changes (`--no-migrations` to skip) and writes component JSON (`--no-write-components`). |
 | `schema rollback [changeset-file] --space <id>`   | Undo a push from its changeset.                                                                                                   |
 
+## Records: read and change them in place
+
+These commands work on the space directly, with no local files to pull first.
+
+| Command                                      | For                                                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `stories find [text]`                        | Select stories: by path, block, field, tag, date, publish status, reference. Its `--help` lists the filters |
+| `stories get/create/update/delete`           | One story by id, uuid or full slug, or many from a file                                                     |
+| `languages list/get/create/update/delete`    | The space's languages, by code. The default language is not in the list                                     |
+| `preview-urls list/get/create/update/delete` | The Visual Editor's preview URLs, by name. The default one is not in the list                               |
+| `webhooks list/get/create/update/delete`     | Webhooks, by id or name. Secrets never appear in the output                                                 |
+
+They share their flags:
+
+- `--set <field>=<value>` changes one field, and for a story also one value in
+  its content: `--set content.body.0.title="Hello"`. `--unset` clears one,
+  `--data <json>` merges an object.
+- `-` in place of the target reads records from stdin, one JSON object per line,
+  which is what `find`, `get` and `list` print when piped.
+- `--if-not-exists` on `create` and `--if-exists` on `delete` let a rerun pass.
+- `stories create --parents` creates the missing folders of the full slug.
+- `--publish` on `stories create/update` publishes what that run writes. A story
+  it had nothing to change on is not published.
+- `stories update --release <id>` changes the content a release holds and leaves
+  the story outside it alone.
+
+Unlike a push, these report through the exit code: `0` everything written or
+skipped, `1` at least one record failed, `2` the command could not run as
+called. Errors arrive on stderr as one JSON object per line.
+
+### Many stories at once
+
+Save the selection to a file, preview, then write. Never pipe `stories find`
+straight into a write: the write starts before the search ends, so the search
+can miss stories the write has already changed.
+
+```bash
+storyblok stories find --starts-with blog/ --entry-type story --space <id> > selection.jsonl
+storyblok stories update --set content.featured=true --dry-run --space <id> - < selection.jsonl
+storyblok stories update --set content.featured=true --space <id> - < selection.jsonl
+```
+
+- `find` returns folders too. Pass `--entry-type story` unless they are meant.
+- A record whose story someone changed since it was read fails. Run `find` again
+  and repeat; do not reach for `--force`, which discards their change.
+- `stories create` keeps references as they are, so stories copied from another
+  space still link to that space. When they reference each other or assets, use
+  `stories pull` and `stories push --from`, which map the ids.
+- `languages` and `preview-urls` live in one list on the space. Run writes to
+  the same space one after another; parallel ones can overwrite each other while
+  both report success.
+
 ## Everything else
 
 | Command                                 | For                                                                                                                           |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stories pull/push`, `stories validate` | Bulk story content as local files                                                                                             |
+| `stories pull/push`, `stories validate` | Story content as local files: to review or commit it, or to copy it to another space with its references                      |
 | `components pull/push`                  | Component schemas as local JSON, including space-to-space                                                                     |
 | `datasources pull/push/delete`          | Datasources and their entries                                                                                                 |
 | `assets pull/push`, `assets transfer`   | Bulk assets; `transfer` moves them between spaces                                                                             |
@@ -86,7 +158,15 @@ The only way to manage a space's schema from the repo. Definitions come from
 | `types generate`                        | TypeScript definitions from a space's components. Not in schema-as-code mode — types come from `Schema<typeof schema>` there. |
 | `create [project-path]`                 | Scaffold a new project from an official template                                                                              |
 
-There is no `stories delete`, and no delete for components outside
+`migrations run` refuses to start while the space has a pending release, because
+deploying that release would overwrite the migrated stories. A dry run only
+warns. `--releases all`, or `--releases <id>,<id>`, migrates the content of
+those releases in the same run and never publishes it. Tell the user which
+releases the command named and let them choose: include them, deploy them first,
+or run without them (`--allow-pending-releases`). Never pass that last one on
+your own.
+
+There is no delete for assets, and none for components outside
 `schema push --delete`. Where the CLI has no command for the job, take the next
 best available approach.
 
@@ -95,6 +175,10 @@ best available approach.
 `stories push` treats the ids in local files as placeholders and maps them onto
 the space, so hand-written files push as well as pulled ones. What has to be
 right is how they refer to each other.
+
+For a handful of new stories, `stories create <full-slug>` needs none of this:
+the slug places the story, and a missing folder is an error instead of a story
+at the root.
 
 - Every file needs an `id` and a `uuid`. For a new story, invent both — any
   value unique within the push (`1001`, `author-maya`) does.
@@ -132,9 +216,8 @@ right is how they refer to each other.
    only, nothing in the space — so no invented id is left to collide with what a
    later pull writes under the real one.
 5. Read back where the new stories landed — a story created at the root is
-   reported as succeeded. `stories pull` shows it, but it refetches every story
-   in the space; skip it when something cheaper has already answered the
-   question.
+   reported as succeeded. `stories find --starts-with <folder>/ --skip-content`
+   answers that without pulling the space again.
 
 Leave `.storyblok/stories/<space>/manifest.jsonl` alone. It records which story
 each local id created, and that is what makes a second push of the same files an
@@ -164,11 +247,22 @@ never runs unattended:
 
 - `schema push --delete` — deletes remote components and datasources absent from
   the local schema.
-- `migrations run` — rewrites content in existing stories. Dry-run and read the
-  diff first.
+- `stories delete` — a deleted story moves to the trash, where the user can
+  restore it in the Storyblok UI; say so. Other stories may still link to it:
+  `--if-unreferenced` skips those. `--recursive` takes everything in a folder.
+- `languages delete`, `preview-urls delete`, `webhooks delete` — nothing moves
+  to the trash. A deleted language leaves its translated values in the stories.
+- `stories update` from a file, and `--publish` on any command — many stories
+  change, or go live, at once.
+- `migrations run` — rewrites content in existing stories, and in releases with
+  `--releases`. Dry-run and read the diff first.
 - `stories push`, `components push` — overwrite remote entities with local
   files, so a stale local copy silently reverts remote edits.
 - `datasources delete`.
+
+The delete commands refuse to run without `--yes` when no terminal can answer
+their prompt, which is always the case for you. `--yes` passes on a confirmation
+the user gave; it never replaces one.
 
 Report what changed from the command's own output.
 
@@ -176,8 +270,8 @@ Report what changed from the command's own output.
 
 `storyblok <command> --help` outranks this file whenever they disagree.
 
-Each command has its own reference page, named after the command with a hyphen:
-`stories push` is <https://www.storyblok.com/docs/tooling/cli/stories-push.md>.
+Each command has its own reference page, at the command's own path:
+`stories push` is <https://www.storyblok.com/docs/tooling/cli/stories/push.md>.
 Fetch that page for a command's complete flag list. When no single command's
 page answers the question, the index,
 <https://www.storyblok.com/docs/tooling/cli.md>, lists every page, including

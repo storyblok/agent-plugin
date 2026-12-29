@@ -154,6 +154,9 @@ Field-value shapes:
 - `publish: true` republishes in the same call. On an already-published story,
   leaving it out parks the change as an unpublished draft — pass it, or tell the
   user the change is not live.
+- Through this server, every save checks required fields, drafts included: an
+  empty one returns `422 The field <component>.<field> can't be blank` with or
+  without `publish`.
 - Editing richtext: change the text inside the existing document rather than
   replacing it with a fresh one, so marks and structure survive. Adding a
   sentence to a paragraph means editing that `text` node's string; adding a

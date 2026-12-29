@@ -79,7 +79,7 @@ Detect, do not assume. Inspect these in one pass:
 - **Styling** — open two or three of those existing components and note how they
   style: scoped style blocks, utility classes, CSS modules, a shared stylesheet,
   design tokens as custom properties. Whatever they do is what you do. Never
-  introduce a new styling mechanism.
+  introduce a second styling mechanism; mixed systems conflict.
 - **Space** — the Storyblok integration's options in the framework config carry
   the space id.
 

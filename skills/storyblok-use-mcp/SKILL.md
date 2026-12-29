@@ -49,10 +49,11 @@ If MCP tools are deferred in your session, load the executors you need with
    the resource the request names. A story edit that turns out to need a
    component or a datasource has reached a new one; read that reference then,
    before calling.
-2. **Execute directly.** Do not open with `search`/`describe`. They are
-   error-recovery tools.
-3. **Error recovery:** when a call is rejected, _then_ `search` for the
-   operation, `describe` it, fix the payload, and retry.
+2. **Execute directly** when the reference gives you the operation and its
+   parameters. Each `search` or `describe` is an extra round trip.
+3. **`search`/`describe` only when you lack something:** an operation the
+   references don't cover, a parameter you are unsure of, or a rejected call —
+   then fix the payload and retry.
 
 Operation names do not follow from the resource name — the component list is
 `listManagementComponents`, and `listComponents` does not exist. Take them from
